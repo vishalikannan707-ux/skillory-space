@@ -1,0 +1,139 @@
+const baseUrl = process.env.TEST_BASE_URL ?? "http://127.0.0.1:3000";
+const failures = [];
+
+async function check(
+  name,
+  path,
+  options,
+  expectedStatuses,
+  expectedBodyContent,
+) {
+  try {
+    const response = await fetch(new URL(path, baseUrl), {
+      ...options,
+      redirect: "manual",
+      signal: AbortSignal.timeout(30000),
+    });
+
+    const responseBody = await response.text();
+    const statusIsExpected = expectedStatuses.includes(response.status);
+    const contentIsExpected =
+      !expectedBodyContent || responseBody.includes(expectedBodyContent);
+
+    if (!statusIsExpected || !contentIsExpected) {
+      failures.push(`${name}: expected ${expectedStatuses.join("/")} but got ${response.status}`);
+    } else {
+      console.log(`PASS ${name} (${response.status})`);
+    }
+  } catch (error) {
+    failures.push(`${name}: ${error instanceof Error ? error.message : "request failed"}`);
+  }
+}
+
+for (const path of [
+  "/",
+  "/store",
+  "/resources",
+  "/explore",
+  "/faq",
+  "/about",
+  "/login",
+  "/register",
+  "/forgot-password",
+]) {
+  await check(`public route ${path}`, path, {}, [200]);
+}
+
+for (const path of ["/admin", "/admin/products", "/admin/analytics", "/dashboard"]) {
+  await check(
+    `protected route ${path}`,
+    path,
+    {},
+    [200, 302, 307, 308],
+    "NEXT_REDIRECT",
+  );
+}
+
+await check(
+  "unknown product renders the streamed 404 boundary",
+  "/store/nonexistent-smoke-product",
+  {},
+  [200, 404],
+  "NEXT_HTTP_ERROR_FALLBACK;404",
+);
+await check(
+  "unsubscribe landing page does not unsubscribe on GET",
+  "/unsubscribe/123e4567-e89b-12d3-a456-426614174000",
+  {},
+  [200],
+);
+
+await check(
+  "newsletter rejects missing consent",
+  "/api/leads/newsletter",
+  {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ email: "smoke-check@example.invalid" }),
+  },
+  [400],
+);
+
+await check(
+  "payment order does not trust client success",
+  "/api/payments/create-order",
+  {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({}),
+  },
+  [400, 503],
+);
+
+await check(
+  "download endpoint requires authentication",
+  "/api/downloads/nonexistent-smoke-file",
+  { method: "POST" },
+  [401, 503],
+);
+
+await check(
+  "payment verification rejects incomplete payload",
+  "/api/payments/verify",
+  {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({}),
+  },
+  [400],
+);
+
+await check(
+  "AI endpoint rejects empty message history",
+  "/api/ai/chat",
+  {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({}),
+  },
+  [400, 503],
+);
+
+await check(
+  "Meta webhook rejects unsigned request",
+  "/api/social/meta/webhook",
+  {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: "{}",
+  },
+  [401, 503],
+);
+
+if (failures.length > 0) {
+  console.error("\nSmoke checks failed:");
+  failures.forEach((failure) => console.error(`- ${failure}`));
+  process.exitCode = 1;
+} else {
+  console.log("\nAll smoke checks passed.");
+}

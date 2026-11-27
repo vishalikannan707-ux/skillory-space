@@ -1,0 +1,106 @@
+"use client";
+
+import { useState } from "react";
+import { useRouter } from "next/navigation";
+
+type Props = {
+  productId: string;
+  productTitle: string;
+};
+
+declare global {
+  interface Window {
+    Razorpay?: new (options: Record<string, unknown>) => {
+      open: () => void;
+    };
+  }
+}
+
+export function RazorpayCheckout({ productId, productTitle }: Props) {
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+  const router = useRouter();
+
+  async function startCheckout() {
+    setLoading(true);
+    setError("");
+
+    try {
+      const orderResponse = await fetch("/api/payments/create-order", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ productId }),
+      });
+      const order = await orderResponse.json();
+      if (!orderResponse.ok) {
+        throw new Error(order.error ?? "Could not start checkout");
+      }
+
+      await new Promise<void>((resolve, reject) => {
+        if (window.Razorpay) {
+          resolve();
+          return;
+        }
+        const script = document.createElement("script");
+        script.src = "https://checkout.razorpay.com/v1/checkout.js";
+        script.onload = () => resolve();
+        script.onerror = () => reject(new Error("Could not load payment checkout"));
+        document.body.appendChild(script);
+      });
+
+      if (!window.Razorpay) {
+        throw new Error("Payment checkout is unavailable");
+      }
+
+      const checkout = new window.Razorpay({
+        key: order.keyId,
+        amount: order.amount,
+        currency: order.currency,
+        name: "Skillory Space",
+        description: productTitle,
+        order_id: order.providerOrderId,
+        handler: async (payment: {
+          razorpay_order_id: string;
+          razorpay_payment_id: string;
+          razorpay_signature: string;
+        }) => {
+          const verifyResponse = await fetch("/api/payments/verify", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payment),
+          });
+          const verified = await verifyResponse.json();
+          if (!verifyResponse.ok || !verified.verified) {
+            setError(verified.error ?? "Payment could not be verified");
+            setLoading(false);
+            return;
+          }
+          router.push("/dashboard");
+        },
+        modal: {
+          ondismiss: () => setLoading(false),
+        },
+        theme: { color: "#641B3A" },
+      });
+
+      checkout.open();
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : "Could not start checkout");
+      setLoading(false);
+    }
+  }
+
+  return (
+    <div>
+      <button
+        type="button"
+        onClick={startCheckout}
+        disabled={loading}
+        className="h-12 w-full rounded-full bg-burgundy px-5 text-sm font-bold text-ivory disabled:opacity-60"
+      >
+        {loading ? "Opening checkout..." : "Pay securely"}
+      </button>
+      {error && <p className="mt-3 text-sm text-burgundy">{error}</p>}
+    </div>
+  );
+}

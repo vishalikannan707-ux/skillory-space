@@ -1,26 +1,57 @@
 @import "tailwindcss";
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --burgundy: #641b3a;
+  --oxblood: #5a1835;
+  --cream: #f5ebdd;
+  --ivory: #fff9f0;
+  --rose-beige: #d9c1bd;
+  --ink: #2b1b22;
+  --muted: #74666c;
+  --border: #d8c7bd;
+  --background: var(--cream);
+  --foreground: var(--ink);
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+  --color-burgundy: var(--burgundy);
+  --color-oxblood: var(--oxblood);
+  --color-cream: var(--cream);
+  --color-ivory: var(--ivory);
+  --color-rose-beige: var(--rose-beige);
+  --color-muted: var(--muted);
+  --font-sans: var(--font-manrope);
+  --font-serif: var(--font-instrument-serif);
+  --font-mono: var(--font-jetbrains-mono);
 }
 
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: var(--font-manrope), sans-serif;
+}
+
+button,
+a,
+input,
+textarea,
+select {
+  transition:
+    color 180ms ease,
+    background-color 180ms ease,
+    border-color 180ms ease,
+    box-shadow 180ms ease,
+    transform 180ms ease;
+}
+
+:focus-visible {
+  outline: 3px solid rgba(100, 27, 58, 0.28);
+  outline-offset: 3px;
+}
+
+.editorial-heading {
+  font-family: var(--font-instrument-serif), serif;
+  text-wrap: balance;
 }
