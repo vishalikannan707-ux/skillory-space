@@ -16,7 +16,7 @@ npm install
 npm run dev
 ```
 
-Open http://localhost:3000.
+Open  skillory-space-web.vercel.app
 
 Run the local smoke checks in a second terminal while the dev server is running:
 
