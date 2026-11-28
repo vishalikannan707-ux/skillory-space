@@ -35,7 +35,8 @@ export async function register(formData: FormData) {
   const email = String(formData.get("email") ?? "");
   const password = String(formData.get("password") ?? "");
   const fullName = String(formData.get("fullName") ?? "");
-  const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000";
+  const appUrl =process.env.NEXT_PUBLIC_APP_URL ||"https://skillory-space-web.vercel.app";
+
 
   const { error } = await supabase.auth.signUp({
     email,
@@ -61,10 +62,10 @@ export async function sendPasswordReset(formData: FormData) {
 
   const supabase = await createClient();
   const email = String(formData.get("email") ?? "");
-  const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000";
+  const appUrl =process.env.NEXT_PUBLIC_APP_URL ||"https://skillory-space-web.vercel.app";
 
   const { error } = await supabase.auth.resetPasswordForEmail(email, {
-    redirectTo: `${appUrl}/reset-password`,
+   redirectTo: `${appUrl}/auth/confirm?next=/reset-password`,
   });
   if (error) redirect("/forgot-password?error=reset_failed");
 
