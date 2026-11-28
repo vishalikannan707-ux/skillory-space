@@ -47,9 +47,10 @@ In order, these create:
 In Supabase Authentication settings:
 
 - Enable email/password authentication.
-- Set the site URL to `http://localhost:3000` for local development.
-- Add `http://localhost:3000/auth/confirm` to redirect URLs.
-- Add the production domain and production confirmation URL before deployment.
+- For local development, set the site URL to `http://localhost:3000` and add `http://localhost:3000/auth/confirm`.
+- For production, set the Supabase site URL to `https://the-skillory-space.vercel.app`.
+- In Supabase Redirect URLs, add `https://the-skillory-space.vercel.app/auth/confirm` and `https://the-skillory-space.vercel.app/reset-password`.
+- Set `NEXT_PUBLIC_APP_URL=https://the-skillory-space.vercel.app` in Vercel Production variables. The application also forces this production origin when `VERCEL_ENV=production`.
 
 ## 5. Create the first administrator
 

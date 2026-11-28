@@ -82,7 +82,6 @@ export async function POST(request: Request) {
         {
           order_id: order.id,
           provider_payment_id: body.razorpay_payment_id,
-          provider_signature: body.razorpay_signature,
           status: "captured",
           amount_paise: payment.amount,
           currency: payment.currency,

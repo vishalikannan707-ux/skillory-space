@@ -35,7 +35,10 @@ export async function getStoreCategories(): Promise<StoreCategory[]> {
     .eq("is_active", true)
     .order("sort_order", { ascending: true });
 
-  if (error) return [];
+  if (error) {
+    console.error("Could not load store categories:", error.message);
+    return [];
+  }
   return (data as StoreCategory[]) ?? [];
 }
 
@@ -78,7 +81,10 @@ export async function getStoreProducts(
   else query = query.order("published_at", { ascending: false });
 
   const { data, error } = await query;
-  if (error) return [];
+  if (error) {
+    console.error("Could not load store products:", error.message);
+    return [];
+  }
   return ((data ?? []) as unknown as RawStoreProduct[]).map(normalizeStoreProduct);
 }
 
@@ -102,7 +108,10 @@ export async function getStoreProduct(
     .eq("slug", slug)
     .maybeSingle();
 
-  if (error) return null;
+  if (error) {
+    console.error("Could not load store product:", error.message);
+    return null;
+  }
   if (!data) return null;
   return normalizeStoreProduct(data as unknown as RawStoreProduct);
 }

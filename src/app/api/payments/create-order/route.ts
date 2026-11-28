@@ -46,8 +46,11 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Free product does not require checkout" }, { status: 400 });
   }
 
-  const unitPricePaise =
-    Math.round(product.price_inr * (100 - product.discount_percent) / 100) * 100;
+  const subtotalPaise = product.price_inr * 100;
+  const discountPaise = Math.round(
+    subtotalPaise * product.discount_percent / 100,
+  );
+  const unitPricePaise = subtotalPaise - discountPaise;
 
   if (unitPricePaise <= 0) {
     return NextResponse.json({ error: "Invalid product price" }, { status: 400 });
@@ -60,8 +63,8 @@ export async function POST(request: Request) {
       user_id: user.id,
       provider: "razorpay",
       status: "pending",
-      subtotal_paise: product.price_inr * 100,
-      discount_paise: (product.price_inr * product.discount_percent / 100) * 100,
+      subtotal_paise: subtotalPaise,
+      discount_paise: discountPaise,
       total_paise: unitPricePaise,
       currency: "INR",
     })

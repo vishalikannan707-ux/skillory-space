@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import { getAppUrl } from "@/lib/auth/app-url";
 
 export async function login(formData: FormData) {
   if (
@@ -35,7 +36,7 @@ export async function register(formData: FormData) {
   const email = String(formData.get("email") ?? "");
   const password = String(formData.get("password") ?? "");
   const fullName = String(formData.get("fullName") ?? "");
-  const appUrl =process.env.NEXT_PUBLIC_APP_URL ||"https://skillory-space-web.vercel.app";
+  const appUrl = getAppUrl();
 
 
   const { error } = await supabase.auth.signUp({
@@ -62,7 +63,7 @@ export async function sendPasswordReset(formData: FormData) {
 
   const supabase = await createClient();
   const email = String(formData.get("email") ?? "");
-  const appUrl =process.env.NEXT_PUBLIC_APP_URL ||"https://skillory-space-web.vercel.app";
+  const appUrl = getAppUrl();
 
   const { error } = await supabase.auth.resetPasswordForEmail(email, {
    redirectTo: `${appUrl}/auth/confirm?next=/reset-password`,
