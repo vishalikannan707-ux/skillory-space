@@ -1,4 +1,5 @@
 import { createClient } from "@/lib/supabase/server";
+import { hasSupabaseConfig } from "@/lib/supabase/config";
 import type { StoreCategory, StoreProduct } from "@/types/store";
 
 export type StoreFilters = {
@@ -6,6 +7,10 @@ export type StoreFilters = {
   level?: string;
   sort?: "featured" | "newest" | "price-low" | "price-high";
   search?: string;
+};
+
+type StoreQueryOptions = {
+  freeOnly?: boolean;
 };
 
 type RawStoreProduct = Omit<StoreProduct, "categories"> & {
@@ -21,12 +26,7 @@ function normalizeStoreProduct(raw: RawStoreProduct): StoreProduct {
 }
 
 export async function getStoreCategories(): Promise<StoreCategory[]> {
-  if (
-    !process.env.NEXT_PUBLIC_SUPABASE_URL ||
-    !process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
-  ) {
-    return [];
-  }
+  if (!hasSupabaseConfig()) return [];
 
   const supabase = await createClient();
   const { data, error } = await supabase
@@ -44,13 +44,9 @@ export async function getStoreCategories(): Promise<StoreCategory[]> {
 
 export async function getStoreProducts(
   filters: StoreFilters = {},
+  options: StoreQueryOptions = {},
 ): Promise<StoreProduct[]> {
-  if (
-    !process.env.NEXT_PUBLIC_SUPABASE_URL ||
-    !process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
-  ) {
-    return [];
-  }
+  if (!hasSupabaseConfig()) return [];
 
   const supabase = await createClient();
   let query = supabase
@@ -60,6 +56,7 @@ export async function getStoreProducts(
     )
     .eq("status", "published");
 
+  if (options.freeOnly) query = query.eq("is_free", true);
   if (filters.category) {
     const { data: category } = await supabase
       .from("categories")
@@ -88,15 +85,14 @@ export async function getStoreProducts(
   return ((data ?? []) as unknown as RawStoreProduct[]).map(normalizeStoreProduct);
 }
 
+export function getFreeResources(): Promise<StoreProduct[]> {
+  return getStoreProducts({}, { freeOnly: true });
+}
+
 export async function getStoreProduct(
   slug: string,
 ): Promise<StoreProduct | null> {
-  if (
-    !process.env.NEXT_PUBLIC_SUPABASE_URL ||
-    !process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
-  ) {
-    return null;
-  }
+  if (!hasSupabaseConfig()) return null;
 
   const supabase = await createClient();
   const { data, error } = await supabase

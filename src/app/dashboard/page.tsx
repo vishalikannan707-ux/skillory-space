@@ -4,19 +4,23 @@ import { logout } from "@/lib/auth/logout";
 import { Card } from "@/components/ui/card";
 import Link from "next/link";
 import { connection } from "next/server";
+import { hasSupabaseConfig } from "@/lib/supabase/config";
+import { SubmitButton } from "@/components/ui/submit-button";
 
 export const instant = false;
 
-export default async function DashboardPage() {
+export default async function DashboardPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ error?: string }>;
+}) {
   await connection();
 
-  if (
-    !process.env.NEXT_PUBLIC_SUPABASE_URL ||
-    !process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
-  ) {
+  if (!hasSupabaseConfig()) {
     redirect("/login?error=supabase_not_configured");
   }
 
+  const query = await searchParams;
   const supabase = await createClient();
   const {
     data: { user },
@@ -40,11 +44,25 @@ export default async function DashboardPage() {
           </h1>
         </div>
         <form action={logout}>
-          <button type="submit" className="h-11 rounded-full border border-burgundy px-5 text-sm font-bold text-burgundy">
+          <SubmitButton
+            pendingLabel="Signing out..."
+            className="h-11 rounded-full border border-burgundy px-5 text-sm font-bold text-burgundy"
+          >
             Logout
-          </button>
+          </SubmitButton>
         </form>
       </div>
+      {query.error === "logout_failed" && (
+        <p role="alert" className="mt-5 rounded-xl border border-red-300 bg-red-50 p-4 text-sm text-red-800">
+          We couldn’t sign you out. Please try again.
+        </p>
+      )}
+      <Link
+        href="/dashboard/profile"
+        className="mt-6 inline-flex font-bold text-burgundy"
+      >
+        Manage profile
+      </Link>
       <div className="mt-10 grid gap-5 md:grid-cols-3">
         {[
           ["My library", "Purchased and free learning resources", "/dashboard/library"],

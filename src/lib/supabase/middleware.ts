@@ -1,18 +1,16 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
+import { getSupabaseConfig } from "@/lib/supabase/config";
 
 export async function updateSession(request: NextRequest) {
   const response = NextResponse.next({ request });
-  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  const config = getSupabaseConfig();
 
-  if (!supabaseUrl || !supabaseAnonKey) {
-    return response;
-  }
+  if (!config) return response;
 
   const supabase = createServerClient(
-    supabaseUrl,
-    supabaseAnonKey,
+    config.url,
+    config.key,
     {
       cookies: {
         getAll() {
@@ -44,25 +42,6 @@ export async function updateSession(request: NextRequest) {
       redirectResponse.cookies.set(cookie),
     );
     return redirectResponse;
-  }
-
-  if (isAdminRoute && user) {
-    const { data: role } = await supabase
-      .from("user_roles")
-      .select("role")
-      .eq("user_id", user.id)
-      .maybeSingle();
-
-    if (role?.role !== "admin") {
-      const dashboardUrl = request.nextUrl.clone();
-      dashboardUrl.pathname = "/dashboard";
-      dashboardUrl.search = "";
-      const redirectResponse = NextResponse.redirect(dashboardUrl);
-      response.cookies.getAll().forEach((cookie) =>
-        redirectResponse.cookies.set(cookie),
-      );
-      return redirectResponse;
-    }
   }
 
   return response;
