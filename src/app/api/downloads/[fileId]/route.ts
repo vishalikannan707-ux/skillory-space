@@ -1,16 +1,17 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
-import { createAdminClient } from "@/lib/supabase/admin";
+import {
+  createAdminClient,
+  hasSupabaseAdminConfig,
+} from "@/lib/supabase/admin";
+import { hasSupabaseConfig } from "@/lib/supabase/config";
 
 export async function POST(
   _request: Request,
   context: { params: Promise<{ fileId: string }> },
 ) {
   const { fileId } = await context.params;
-  if (
-    !process.env.NEXT_PUBLIC_SUPABASE_URL ||
-    !process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
-  ) {
+  if (!hasSupabaseConfig() || !hasSupabaseAdminConfig()) {
     return NextResponse.json({ error: "Download service unavailable" }, { status: 503 });
   }
 
@@ -24,17 +25,23 @@ export async function POST(
   }
 
   const admin = createAdminClient();
-  const { data: file } = await admin
+  const { data: file, error: fileError } = await admin
     .from("product_files")
     .select("id,product_id,name,storage_path")
     .eq("id", fileId)
     .maybeSingle();
 
+  if (fileError) {
+    console.error("Could not load download file", {
+      code: fileError.code ?? "unknown",
+    });
+    return NextResponse.json({ error: "Download service unavailable" }, { status: 500 });
+  }
   if (!file) {
     return NextResponse.json({ error: "File not found" }, { status: 404 });
   }
 
-  const { data: entitlement } = await supabase
+  const { data: entitlement, error: entitlementError } = await supabase
     .from("entitlements")
     .select("id")
     .eq("user_id", user.id)
@@ -42,31 +49,42 @@ export async function POST(
     .is("revoked_at", null)
     .maybeSingle();
 
+  if (entitlementError) {
+    console.error("Could not verify download entitlement", {
+      code: entitlementError.code ?? "unknown",
+    });
+    return NextResponse.json({ error: "Could not verify product access" }, { status: 500 });
+  }
   if (!entitlement) {
     return NextResponse.json({ error: "Purchase entitlement required" }, { status: 403 });
   }
 
-  try {
-    const { data, error } = await admin.storage
-      .from("skillory-product-files")
-      .createSignedUrl(file.storage_path, 300);
+  const { data, error } = await admin.storage
+    .from("skillory-product-files")
+    .createSignedUrl(file.storage_path, 300, { download: file.name });
 
-    if (error || !data?.signedUrl) {
-      return NextResponse.json({ error: "Could not create download" }, { status: 500 });
-    }
-
-    await admin.from("download_logs").insert({
-      user_id: user.id,
-      product_id: file.product_id,
-      file_id: file.id,
+  if (error || !data?.signedUrl) {
+    console.error("Could not create signed download URL", {
+      code: error?.name ?? "unknown",
     });
-
-    return NextResponse.json({
-      name: file.name,
-      signedUrl: data.signedUrl,
-      expiresInSeconds: 300,
-    });
-  } catch {
-    return NextResponse.json({ error: "Download service unavailable" }, { status: 503 });
+    return NextResponse.json({ error: "Could not create download" }, { status: 500 });
   }
+
+  const { error: logError } = await admin.from("download_logs").insert({
+    user_id: user.id,
+    product_id: file.product_id,
+    file_id: file.id,
+  });
+  if (logError) {
+    console.error("Could not record customer download", {
+      code: logError.code ?? "unknown",
+    });
+    return NextResponse.json({ error: "Could not record download" }, { status: 500 });
+  }
+
+  return NextResponse.json({
+    name: file.name,
+    signedUrl: data.signedUrl,
+    expiresInSeconds: 300,
+  });
 }

@@ -3,15 +3,21 @@ import { getStoreProduct } from "@/lib/store/repository";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import Link from "next/link";
+import { claimFreeProduct } from "@/lib/store/actions";
 
 type ProductPageProps = {
   params: Promise<{ slug: string }>;
+  searchParams: Promise<{ claim?: string }>;
 };
 
 export const instant = false;
 
-export default async function ProductPage({ params }: ProductPageProps) {
+export default async function ProductPage({
+  params,
+  searchParams,
+}: ProductPageProps) {
   const { slug } = await params;
+  const query = await searchParams;
   const product = await getStoreProduct(slug);
   if (!product) notFound();
 
@@ -39,20 +45,24 @@ export default async function ProductPage({ params }: ProductPageProps) {
             {product.discount_percent > 0 && (
               <p className="mt-2 text-xs text-muted">{product.discount_percent}% discount</p>
             )}
+            {query.claim === "failed" && (
+              <p role="alert" className="mt-4 text-sm text-burgundy">
+                We couldn’t add this resource to your library. Please try again.
+              </p>
+            )}
             <div className="mt-6 grid gap-3 sm:grid-cols-2">
-              <Button asChild>
-                <Link
-                  href={
-                    product.is_free
-                      ? "/register"
-                      : `/store/${product.slug}/checkout`
-                  }
-                >
-                  {product.is_free ? "Get for free" : "Buy now"}
-                </Link>
-              </Button>
-              <Button variant="secondary" disabled>
-                Add to cart
+              {product.is_free ? (
+                <form action={claimFreeProduct}>
+                  <input type="hidden" name="slug" value={product.slug} />
+                  <Button type="submit" className="w-full">Get for free</Button>
+                </form>
+              ) : (
+                <Button asChild>
+                  <Link href={`/store/${product.slug}/checkout`}>Buy now</Link>
+                </Button>
+              )}
+              <Button variant="secondary" asChild>
+                <Link href="/store">Browse store</Link>
               </Button>
             </div>
           </Card>

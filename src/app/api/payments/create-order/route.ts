@@ -1,12 +1,20 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
-import { createAdminClient } from "@/lib/supabase/admin";
+import {
+  createAdminClient,
+  hasSupabaseAdminConfig,
+} from "@/lib/supabase/admin";
 import { createRazorpayClient, hasRazorpayConfig } from "@/lib/payments/razorpay";
+import { hasSupabaseConfig } from "@/lib/supabase/config";
 
 export async function POST(request: Request) {
-  if (!hasRazorpayConfig()) {
+  if (
+    !hasRazorpayConfig() ||
+    !hasSupabaseConfig() ||
+    !hasSupabaseAdminConfig()
+  ) {
     return NextResponse.json(
-      { error: "Razorpay is not configured" },
+      { error: "Checkout is not configured" },
       { status: 503 },
     );
   }
@@ -30,6 +38,9 @@ export async function POST(request: Request) {
   if (!user) {
     return NextResponse.json({ error: "Authentication required" }, { status: 401 });
   }
+  if (!user.email_confirmed_at) {
+    return NextResponse.json({ error: "Email confirmation required" }, { status: 403 });
+  }
 
   const { data: product, error: productError } = await supabase
     .from("products")
@@ -46,8 +57,25 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Free product does not require checkout" }, { status: 400 });
   }
 
-  const unitPricePaise =
-    Math.round(product.price_inr * (100 - product.discount_percent) / 100) * 100;
+  const { data: existingEntitlement, error: entitlementError } = await supabase
+    .from("entitlements")
+    .select("id")
+    .eq("user_id", user.id)
+    .eq("product_id", product.id)
+    .is("revoked_at", null)
+    .maybeSingle();
+  if (entitlementError) {
+    return NextResponse.json({ error: "Could not check product access" }, { status: 500 });
+  }
+  if (existingEntitlement) {
+    return NextResponse.json({ error: "You already have access to this product" }, { status: 409 });
+  }
+
+  const subtotalPaise = product.price_inr * 100;
+  const discountPaise = Math.round(
+    subtotalPaise * product.discount_percent / 100,
+  );
+  const unitPricePaise = subtotalPaise - discountPaise;
 
   if (unitPricePaise <= 0) {
     return NextResponse.json({ error: "Invalid product price" }, { status: 400 });
@@ -60,8 +88,8 @@ export async function POST(request: Request) {
       user_id: user.id,
       provider: "razorpay",
       status: "pending",
-      subtotal_paise: product.price_inr * 100,
-      discount_paise: (product.price_inr * product.discount_percent / 100) * 100,
+      subtotal_paise: subtotalPaise,
+      discount_paise: discountPaise,
       total_paise: unitPricePaise,
       currency: "INR",
     })
@@ -81,7 +109,15 @@ export async function POST(request: Request) {
   });
 
   if (itemError) {
-    await admin.from("orders").update({ status: "cancelled" }).eq("id", order.id);
+    const { error: cancelError } = await admin
+      .from("orders")
+      .update({ status: "cancelled" })
+      .eq("id", order.id);
+    if (cancelError) {
+      console.error("Could not cancel incomplete checkout order", {
+        code: cancelError.code ?? "unknown",
+      });
+    }
     return NextResponse.json({ error: "Could not create order item" }, { status: 500 });
   }
 
@@ -94,10 +130,25 @@ export async function POST(request: Request) {
       notes: { product_id: product.id, internal_order_id: order.id },
     });
 
-    await admin
+    const { error: orderUpdateError } = await admin
       .from("orders")
       .update({ provider_order_id: providerOrder.id })
       .eq("id", order.id);
+    if (orderUpdateError) {
+      console.error("Could not save provider order reference", {
+        code: orderUpdateError.code ?? "unknown",
+      });
+      const { error: cancelError } = await admin
+        .from("orders")
+        .update({ status: "cancelled" })
+        .eq("id", order.id);
+      if (cancelError) {
+        console.error("Could not cancel unlinked provider order", {
+          code: cancelError.code ?? "unknown",
+        });
+      }
+      return NextResponse.json({ error: "Could not prepare checkout" }, { status: 500 });
+    }
 
     return NextResponse.json({
       internalOrderId: order.id,
@@ -107,10 +158,15 @@ export async function POST(request: Request) {
       keyId: process.env.RAZORPAY_KEY_ID,
     });
   } catch {
-    await admin
+    const { error: cancelError } = await admin
       .from("orders")
       .update({ status: "cancelled" })
       .eq("id", order.id);
+    if (cancelError) {
+      console.error("Could not cancel failed checkout order", {
+        code: cancelError.code ?? "unknown",
+      });
+    }
     return NextResponse.json(
       { error: "Payment provider order could not be created" },
       { status: 502 },

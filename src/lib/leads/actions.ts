@@ -3,6 +3,7 @@
 import { redirect } from "next/navigation";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createResendClient, hasResendConfig } from "@/lib/email/resend";
+import { getAppUrl } from "@/lib/auth/app-url";
 
 export async function subscribeNewsletter(formData: FormData) {
   const email = String(formData.get("email") ?? "").trim().toLowerCase();
@@ -44,8 +45,7 @@ export async function subscribeNewsletter(formData: FormData) {
   if (subscriber && hasResendConfig()) {
     try {
       const resend = createResendClient();
-      const appUrl =
-        process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000";
+      const appUrl = getAppUrl();
       const result = await resend.emails.send({
         from: `Skillory Space <${process.env.RESEND_FROM_EMAIL}>`,
         to: email,

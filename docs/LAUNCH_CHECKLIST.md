@@ -4,15 +4,17 @@
 
 1. Install dependencies with `npm ci`.
 2. Run `npm run lint`.
-3. Run `npm run build`.
-4. Start the app using `npm run dev`.
-5. In another terminal, run `npm run test:smoke`.
+3. Run `npx tsc --noEmit`.
+4. Run `npm run build`.
+5. Start the production build using `npm run start`.
+6. In another terminal, run `npm run test:smoke`.
 
-The smoke check tests public route availability, protected-route redirects, missing newsletter consent, unsigned social webhook behavior, and guarded AI/payment endpoints. It never submits a valid newsletter registration or starts a payment.
+The smoke check tests public route availability, protected-route redirects (including streamed redirects), missing newsletter consent, unsigned social webhook behavior, and guarded AI/payment endpoints. It never submits a valid newsletter registration or starts a payment.
 
 ## Supabase setup
 
 - Connect the existing owner-controlled Supabase project using local/server environment variables; never share credentials in chat.
+- Inspect the live migration history/schema first and apply only pending migrations; do not blindly rerun SQL Editor-applied migrations.
 - Apply migrations in filename order:
   - `202611250001_create_profiles_roles.sql`
   - `202611250002_create_store.sql`
@@ -22,7 +24,9 @@ The smoke check tests public route availability, protected-route redirects, miss
   - `202611260001_create_social_automation.sql`
   - `202611260002_create_ai_assistant.sql`
   - `202611260003_create_social_analytics.sql`
+- Apply `202611290001_require_confirmed_admin.sql` to prevent granting admin to an unconfirmed account.
 - Configure authentication URLs and test email confirmation and password reset.
+- Verify registration confirmation, login, logout, reset-link completion, and new-password login in local and production environments before launch.
 - Bootstrap an administrator only through the documented trusted SQL step.
 - Check storage buckets are private and verify RLS policies.
 - Publish initial products and categories before expecting the live store to contain products.

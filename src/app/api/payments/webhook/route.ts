@@ -1,10 +1,14 @@
 import { createHmac, timingSafeEqual } from "crypto";
 import { NextResponse } from "next/server";
-import { createAdminClient } from "@/lib/supabase/admin";
+import {
+  createAdminClient,
+  hasSupabaseAdminConfig,
+} from "@/lib/supabase/admin";
+import { recordCapturedPayment } from "@/lib/payments/record-captured-payment";
 
 export async function POST(request: Request) {
   const secret = process.env.RAZORPAY_WEBHOOK_SECRET;
-  if (!secret) {
+  if (!secret || !hasSupabaseAdminConfig()) {
     return NextResponse.json({ error: "Webhook is not configured" }, { status: 503 });
   }
 
@@ -50,17 +54,26 @@ export async function POST(request: Request) {
     event.event !== "payment.captured" ||
     !payment?.id ||
     !payment.order_id ||
+    typeof payment.amount !== "number" ||
+    typeof payment.currency !== "string" ||
     payment.status !== "captured"
   ) {
     return NextResponse.json({ received: true });
   }
 
   const admin = createAdminClient();
-  const { data: order } = await admin
+  const { data: order, error: orderError } = await admin
     .from("orders")
     .select("id,user_id,total_paise,currency")
     .eq("provider_order_id", payment.order_id)
     .maybeSingle();
+
+  if (orderError) {
+    console.error("Could not load webhook order", {
+      code: orderError.code ?? "unknown",
+    });
+    return NextResponse.json({ error: "Could not process webhook" }, { status: 500 });
+  }
 
   if (!order) {
     return NextResponse.json({ received: true });
@@ -73,42 +86,15 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Webhook amount mismatch" }, { status: 400 });
   }
 
-  await admin
-    .from("payments")
-    .upsert(
-      {
-        order_id: order.id,
-        provider_payment_id: payment.id,
-        status: "captured",
-        amount_paise: payment.amount,
-        currency: payment.currency,
-        captured_at: new Date().toISOString(),
-        updated_at: new Date().toISOString(),
-      },
-      { onConflict: "provider_payment_id" },
-    );
-
-  await admin
-    .from("orders")
-    .update({ status: "paid", updated_at: new Date().toISOString() })
-    .eq("id", order.id);
-
-  const { data: item } = await admin
-    .from("order_items")
-    .select("product_id")
-    .eq("order_id", order.id)
-    .maybeSingle();
-
-  if (item) {
-    await admin.from("entitlements").upsert(
-      {
-        user_id: order.user_id,
-        product_id: item.product_id,
-        order_id: order.id,
-        granted_at: new Date().toISOString(),
-      },
-      { onConflict: "user_id,product_id,order_id" },
-    );
+  const recorded = await recordCapturedPayment(admin, {
+    orderId: order.id,
+    userId: order.user_id,
+    paymentId: payment.id,
+    amount: payment.amount,
+    currency: payment.currency,
+  });
+  if (!recorded) {
+    return NextResponse.json({ error: "Could not finish payment processing" }, { status: 500 });
   }
 
   return NextResponse.json({ received: true });

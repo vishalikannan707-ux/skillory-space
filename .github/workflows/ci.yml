@@ -17,4 +17,17 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run lint
+      - run: npx tsc --noEmit
       - run: npm run build
+      - name: Smoke test production build
+        run: |
+          npm run start > /tmp/skillory-next.log 2>&1 &
+          server_pid=$!
+          trap 'kill "$server_pid"' EXIT
+          for attempt in $(seq 1 30); do
+            if curl --fail --silent http://127.0.0.1:3000/login >/dev/null; then
+              break
+            fi
+            sleep 2
+          done
+          TEST_BASE_URL=http://127.0.0.1:3000 npm run test:smoke

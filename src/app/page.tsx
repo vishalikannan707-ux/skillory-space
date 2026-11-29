@@ -2,17 +2,19 @@ import { HomeHero } from "@/components/home/hero";
 import { Card } from "@/components/ui/card";
 import Link from "next/link";
 import { subscribeNewsletter } from "@/lib/leads/actions";
+import { getStoreProducts } from "@/lib/store/repository";
+import { connection } from "next/server";
 
 const categories = [
-  "Python",
-  "NumPy",
-  "Pandas",
-  "SQL",
-  "Mathematics for ML",
-  "Machine Learning",
-  "Data Science",
-  "DSA",
-  "Career & Internship",
+  ["Python", "python"],
+  ["NumPy", "numpy"],
+  ["Pandas", "pandas"],
+  ["SQL", "sql"],
+  ["Mathematics for ML", "mathematics-for-ml"],
+  ["Machine Learning", "machine-learning"],
+  ["Data Science", "data-science"],
+  ["DSA", "dsa"],
+  ["Career & Internship", "career-and-internship"],
 ];
 
 const faqs = [
@@ -21,7 +23,12 @@ const faqs = [
   ["Can I learn as a beginner?", "Yes. The learning paths are designed to be clear and beginner-friendly."],
 ];
 
-export default function Home() {
+export const instant = false;
+
+export default async function Home() {
+  await connection();
+  const featuredProducts = (await getStoreProducts({ sort: "featured" })).slice(0, 3);
+
   return (
     <>
       <HomeHero />
@@ -35,18 +42,21 @@ export default function Home() {
             Choose your learning path
           </h2>
           <div className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {categories.map((category, index) => (
-              <Card
-                key={category}
-                className="group p-6 hover:-translate-y-1 hover:border-burgundy/25"
+            {categories.map(([category, slug], index) => (
+              <Link
+                key={slug}
+                href={`/store?category=${slug}`}
+                className="group rounded-2xl focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-burgundy"
               >
-                <p className="font-mono text-xs text-muted">
-                  {String(index + 1).padStart(2, "0")}
-                </p>
-                <h3 className="mt-8 text-xl font-bold text-ink group-hover:text-burgundy">
-                  {category}
-                </h3>
-              </Card>
+                <Card className="p-6 hover:-translate-y-1 hover:border-burgundy/25">
+                  <p className="font-mono text-xs text-muted">
+                    {String(index + 1).padStart(2, "0")}
+                  </p>
+                  <h3 className="mt-8 text-xl font-bold text-ink group-hover:text-burgundy">
+                    {category}
+                  </h3>
+                </Card>
+              </Link>
             ))}
           </div>
         </div>
@@ -67,12 +77,34 @@ export default function Home() {
               View store →
             </Link>
           </div>
-          <Card className="mt-10 border-dashed p-10 text-center">
-            <p className="text-lg font-bold text-ink">Digital products are being prepared.</p>
-            <p className="mt-2 text-sm text-muted">
-              Published products will appear here automatically after store setup.
-            </p>
-          </Card>
+          {featuredProducts.length ? (
+            <div className="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+              {featuredProducts.map((product) => (
+                <Card key={product.id} className="p-6">
+                  <p className="font-mono text-xs uppercase tracking-[0.16em] text-burgundy">
+                    {product.categories?.name ?? "Digital resource"}
+                  </p>
+                  <h3 className="mt-3 text-xl font-bold text-ink">{product.title}</h3>
+                  <p className="mt-3 line-clamp-3 text-sm leading-7 text-muted">
+                    {product.short_description ?? product.description ?? ""}
+                  </p>
+                  <Link
+                    href={`/store/${product.slug}`}
+                    className="mt-5 inline-flex font-bold text-burgundy"
+                  >
+                    View resource
+                  </Link>
+                </Card>
+              ))}
+            </div>
+          ) : (
+            <Card className="mt-10 border-dashed p-10 text-center">
+              <p className="text-lg font-bold text-ink">No published products yet.</p>
+              <p className="mt-2 text-sm text-muted">
+                Browse the store or check back when new learning resources are published.
+              </p>
+            </Card>
+          )}
         </div>
       </section>
 

@@ -1,16 +1,14 @@
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { connection } from "next/server";
+import { hasSupabaseConfig } from "@/lib/supabase/config";
 
 export const instant = false;
 
 export default async function AdminPage() {
   await connection();
 
-  if (
-    !process.env.NEXT_PUBLIC_SUPABASE_URL ||
-    !process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
-  ) {
+  if (!hasSupabaseConfig()) {
     redirect("/login?error=supabase_not_configured");
   }
 

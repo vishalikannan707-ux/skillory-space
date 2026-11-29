@@ -7,6 +7,7 @@ async function check(
   options,
   expectedStatuses,
   expectedBodyContent,
+  expectedLocation,
 ) {
   try {
     const response = await fetch(new URL(path, baseUrl), {
@@ -19,8 +20,12 @@ async function check(
     const statusIsExpected = expectedStatuses.includes(response.status);
     const contentIsExpected =
       !expectedBodyContent || responseBody.includes(expectedBodyContent);
+    const location = response.headers.get("location");
+    const locationIsExpected =
+      !expectedLocation ||
+      (!!location && new URL(location, baseUrl).pathname === expectedLocation);
 
-    if (!statusIsExpected || !contentIsExpected) {
+    if (!statusIsExpected || !contentIsExpected || !locationIsExpected) {
       failures.push(`${name}: expected ${expectedStatuses.join("/")} but got ${response.status}`);
     } else {
       console.log(`PASS ${name} (${response.status})`);
@@ -40,19 +45,56 @@ for (const path of [
   "/login",
   "/register",
   "/forgot-password",
+  "/contact",
+  "/privacy",
+  "/refund",
+  "/terms",
+  "/newsletter/confirmation",
 ]) {
   await check(`public route ${path}`, path, {}, [200]);
 }
 
-for (const path of ["/admin", "/admin/products", "/admin/analytics", "/dashboard"]) {
+for (const path of [
+  "/admin",
+  "/admin/products",
+  "/admin/categories",
+  "/admin/orders",
+  "/admin/users",
+  "/admin/leads",
+  "/admin/social",
+  "/admin/ai",
+  "/admin/analytics",
+  "/dashboard",
+  "/dashboard/profile",
+  "/dashboard/library",
+  "/dashboard/orders",
+  "/dashboard/downloads",
+]) {
   await check(
     `protected route ${path}`,
     path,
     {},
-    [200, 302, 307, 308],
-    "NEXT_REDIRECT",
+    [302, 307, 308],
+    undefined,
+    "/login",
   );
 }
+
+await check(
+  "unauthenticated password reset redirects to login",
+  "/reset-password",
+  {},
+  [200],
+  "NEXT_REDIRECT;replace;/login?error=recovery_session_missing;307;",
+);
+
+await check(
+  "checkout for an unknown product redirects to the store",
+  "/store/nonexistent-smoke-product/checkout",
+  {},
+  [200],
+  "NEXT_REDIRECT;replace;/store;307;",
+);
 
 await check(
   "unknown product renders the streamed 404 boundary",
@@ -105,7 +147,7 @@ await check(
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({}),
   },
-  [400],
+  [400, 503],
 );
 
 await check(

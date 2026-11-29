@@ -64,18 +64,23 @@ export function RazorpayCheckout({ productId, productTitle }: Props) {
           razorpay_payment_id: string;
           razorpay_signature: string;
         }) => {
-          const verifyResponse = await fetch("/api/payments/verify", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(payment),
-          });
-          const verified = await verifyResponse.json();
-          if (!verifyResponse.ok || !verified.verified) {
-            setError(verified.error ?? "Payment could not be verified");
+          try {
+            const verifyResponse = await fetch("/api/payments/verify", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify(payment),
+            });
+            const verified = await verifyResponse.json();
+            if (!verifyResponse.ok || !verified.verified) {
+              setError(verified.error ?? "Payment could not be verified");
+              setLoading(false);
+              return;
+            }
+            router.push("/dashboard/library");
+          } catch {
+            setError("Payment may have completed, but verification could not be reached. Check your order history before trying again.");
             setLoading(false);
-            return;
           }
-          router.push("/dashboard");
         },
         modal: {
           ondismiss: () => setLoading(false),

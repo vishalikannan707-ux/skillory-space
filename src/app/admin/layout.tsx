@@ -1,8 +1,11 @@
 import Link from "next/link";
+import { requireAdmin } from "@/lib/admin/require-admin";
 
-export default function AdminLayout({
+export default async function AdminLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
+  await requireAdmin();
+
   return (
     <main className="mx-auto min-h-[70vh] max-w-7xl px-5 py-10 sm:px-8 lg:px-12">
       <nav
@@ -13,6 +16,8 @@ export default function AdminLayout({
           ["Overview", "/admin"],
           ["Products", "/admin/products"],
           ["Categories", "/admin/categories"],
+          ["Orders", "/admin/orders"],
+          ["Users", "/admin/users"],
           ["Leads", "/admin/leads"],
           ["Social", "/admin/social"],
           ["AI", "/admin/ai"],

@@ -1,10 +1,24 @@
 import { createHmac, timingSafeEqual } from "crypto";
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
-import { createAdminClient } from "@/lib/supabase/admin";
+import {
+  createAdminClient,
+  hasSupabaseAdminConfig,
+} from "@/lib/supabase/admin";
 import { createRazorpayClient } from "@/lib/payments/razorpay";
+import { hasSupabaseConfig } from "@/lib/supabase/config";
+import { recordCapturedPayment } from "@/lib/payments/record-captured-payment";
 
 export async function POST(request: Request) {
+  if (
+    !hasSupabaseConfig() ||
+    !hasSupabaseAdminConfig() ||
+    !process.env.RAZORPAY_KEY_ID ||
+    !process.env.RAZORPAY_KEY_SECRET
+  ) {
+    return NextResponse.json({ error: "Payment verification is unavailable" }, { status: 503 });
+  }
+
   let body: {
     razorpay_order_id?: string;
     razorpay_payment_id?: string;
@@ -33,6 +47,9 @@ export async function POST(request: Request) {
   if (!user) {
     return NextResponse.json({ error: "Authentication required" }, { status: 401 });
   }
+  if (!user.email_confirmed_at) {
+    return NextResponse.json({ error: "Email confirmation required" }, { status: 403 });
+  }
 
   const expected = createHmac("sha256", process.env.RAZORPAY_KEY_SECRET)
     .update(`${body.razorpay_order_id}|${body.razorpay_payment_id}`)
@@ -48,12 +65,18 @@ export async function POST(request: Request) {
   }
 
   const admin = createAdminClient();
-  const { data: order } = await admin
+  const { data: order, error: orderError } = await admin
     .from("orders")
     .select("id,user_id,total_paise,currency,status")
     .eq("provider_order_id", body.razorpay_order_id)
     .maybeSingle();
 
+  if (orderError) {
+    console.error("Could not load payment order", {
+      code: orderError.code ?? "unknown",
+    });
+    return NextResponse.json({ error: "Could not verify payment" }, { status: 500 });
+  }
   if (!order || order.user_id !== user.id) {
     return NextResponse.json({ error: "Payment order not found" }, { status: 404 });
   }
@@ -76,47 +99,15 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Payment was not confirmed" }, { status: 400 });
     }
 
-    const { error: paymentError } = await admin
-      .from("payments")
-      .upsert(
-        {
-          order_id: order.id,
-          provider_payment_id: body.razorpay_payment_id,
-          provider_signature: body.razorpay_signature,
-          status: "captured",
-          amount_paise: payment.amount,
-          currency: payment.currency,
-          captured_at: new Date().toISOString(),
-          updated_at: new Date().toISOString(),
-        },
-        { onConflict: "provider_payment_id" },
-      );
-
-    if (paymentError) {
-      return NextResponse.json({ error: "Could not record payment" }, { status: 500 });
-    }
-
-    await admin
-      .from("orders")
-      .update({ status: "paid", updated_at: new Date().toISOString() })
-      .eq("id", order.id);
-
-    const { data: item } = await admin
-      .from("order_items")
-      .select("product_id")
-      .eq("order_id", order.id)
-      .maybeSingle();
-
-    if (item) {
-      await admin.from("entitlements").upsert(
-        {
-          user_id: user.id,
-          product_id: item.product_id,
-          order_id: order.id,
-          granted_at: new Date().toISOString(),
-        },
-        { onConflict: "user_id,product_id,order_id" },
-      );
+    const recorded = await recordCapturedPayment(admin, {
+      orderId: order.id,
+      userId: user.id,
+      paymentId: body.razorpay_payment_id,
+      amount: payment.amount,
+      currency: payment.currency,
+    });
+    if (!recorded) {
+      return NextResponse.json({ error: "Payment was received but access is still being confirmed" }, { status: 500 });
     }
 
     return NextResponse.json({
