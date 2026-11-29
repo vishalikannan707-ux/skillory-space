@@ -26,7 +26,9 @@ export const metadata: Metadata = {
   description: "Structured learning paths, practical resources, and digital tools.",
 };
 
-export default function RootLayout({ children }: LayoutProps<"/">) {
+export default function RootLayout({
+  children,
+}: Readonly<{ children: React.ReactNode }>) {
   return (
     <html
       lang="en"
