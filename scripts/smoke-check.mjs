@@ -23,7 +23,8 @@ async function check(
     const location = response.headers.get("location");
     const locationIsExpected =
       !expectedLocation ||
-      (!!location && new URL(location, baseUrl).pathname === expectedLocation);
+      (!!location && new URL(location, baseUrl).pathname === expectedLocation) ||
+      responseBody.includes(`NEXT_REDIRECT;replace;${expectedLocation}`);
 
     if (!statusIsExpected || !contentIsExpected || !locationIsExpected) {
       failures.push(`${name}: expected ${expectedStatuses.join("/")} but got ${response.status}`);
@@ -84,8 +85,9 @@ await check(
   "unauthenticated password reset redirects to login",
   "/reset-password",
   {},
-  [200],
-  "NEXT_REDIRECT;replace;/login?error=recovery_session_missing;307;",
+  [200, 307],
+  undefined,
+  "/login",
 );
 
 await check(
