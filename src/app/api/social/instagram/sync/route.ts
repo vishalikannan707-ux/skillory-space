@@ -3,8 +3,6 @@ import { getAppUrl } from "@/lib/auth/app-url";
 import { requireAdmin } from "@/lib/admin/require-admin";
 import { InstagramReelsError, syncInstagramReels } from "@/lib/instagram/reels";
 
-export const dynamic = "force-dynamic";
-
 export async function POST(request: Request) {
   const expectedOrigin = new URL(getAppUrl()).origin;
   if (request.headers.get("origin") !== expectedOrigin) {
