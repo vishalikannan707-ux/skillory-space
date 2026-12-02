@@ -2,9 +2,20 @@ import Link from "next/link";
 import { connection } from "next/server";
 import { Card } from "@/components/ui/card";
 import { InstagramAutomationNavigation } from "@/components/admin/instagram-automation-navigation";
+import { ReelConfigForm } from "@/components/admin/reel-config-form";
 import { requireAdmin } from "@/lib/admin/require-admin";
+import { createAdminClient } from "@/lib/supabase/admin";
 
 export const instant = false;
+
+type ReelData = {
+  id: string;
+  instagram_media_id: string;
+  caption: string | null;
+  permalink: string | null;
+  thumbnail_url: string | null;
+  published_at: string | null;
+};
 
 export default async function ConfigureInstagramReelPage({
   params,
@@ -14,6 +25,37 @@ export default async function ConfigureInstagramReelPage({
   await connection();
   await requireAdmin();
   const { reelId } = await params;
+  const admin = createAdminClient();
+
+  const { data: reel, error: reelError } = await admin
+    .from("instagram_reels")
+    .select("id, instagram_media_id, caption, permalink, thumbnail_url, published_at")
+    .eq("id", reelId)
+    .maybeSingle();
+
+  const { data: automation, error: automationError } = await admin
+    .from("instagram_reel_automations")
+    .select("keyword, resource_url, public_reply_template, private_reply_template, enabled, configuration_status, approval_mode")
+    .eq("reel_id", reelId)
+    .maybeSingle();
+
+  const initial = {
+    keyword: automation?.keyword ?? null,
+    resource_url: automation?.resource_url ?? null,
+    public_reply_template: automation?.public_reply_template ?? null,
+    private_reply_template: automation?.private_reply_template ?? null,
+    enabled: automation?.enabled ?? false,
+    configuration_status: automation?.configuration_status ?? "waiting_for_setup",
+  };
+
+  const reelInfo: ReelData = reel ?? {
+    id: reelId,
+    instagram_media_id: reelId,
+    caption: null,
+    permalink: null,
+    thumbnail_url: null,
+    published_at: null,
+  };
 
   return (
     <section>
@@ -29,46 +71,21 @@ export default async function ConfigureInstagramReelPage({
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-5">
           <div>
             <p className="text-xs font-semibold uppercase tracking-wider text-[#B8C4D9]">Reel reference</p>
-            <p className="mt-1 break-all font-mono text-sm text-[#F4F7FC]">{reelId}</p>
+            <p className="mt-1 break-all font-mono text-sm text-[#F4F7FC]">{reelInfo.instagram_media_id}</p>
           </div>
-          <span className="rounded-full border border-[#397BFF]/30 bg-[#397BFF]/10 px-3 py-1.5 text-xs font-semibold text-[#AFC8FF]">Waiting for setup</span>
+          <span className={`rounded-full border px-3 py-1.5 text-xs font-semibold ${initial.configuration_status === "active" ? "border-[#B8F36B]/35 bg-[#B8F36B]/10 text-[#B8F36B]" : "border-[#397BFF]/30 bg-[#397BFF]/10 text-[#AFC8FF]"}`}>
+            {initial.configuration_status.replace("_", " ").toUpperCase()}
+          </span>
         </div>
 
-        <form className="mt-6 grid gap-5 md:grid-cols-2">
-          <label className="block">
-            <span className="mb-2 block text-sm font-semibold text-[#F4F7FC]">Keyword for this Reel</span>
-            <input disabled className="h-12 w-full rounded-xl border border-white/10 bg-white/[0.035] px-4 text-sm text-white/50 placeholder:text-white/30" placeholder="Unavailable until Reel setup is connected" />
-          </label>
-          <label className="block">
-            <span className="mb-2 block text-sm font-semibold text-[#F4F7FC]">Resource URL for this Reel</span>
-            <input disabled type="url" className="h-12 w-full rounded-xl border border-white/10 bg-white/[0.035] px-4 text-sm text-white/50 placeholder:text-white/30" placeholder="https://" />
-          </label>
-          <fieldset disabled className="rounded-xl border border-dashed border-white/15 p-4 md:col-span-2">
-            <legend className="px-2 text-sm font-semibold text-[#F4F7FC]">Resource upload for this Reel</legend>
-            <input type="file" aria-label="Upload a resource for this Reel" className="block w-full text-sm text-white/45 file:mr-4 file:rounded-lg file:border-0 file:bg-[#397BFF]/20 file:px-4 file:py-2 file:font-semibold file:text-[#AFC8FF]" />
-            <p className="mt-2 text-xs text-[#B8C4D9]">Upload is unavailable in this UI-only stage.</p>
-          </fieldset>
-          <label className="block md:col-span-2">
-            <span className="mb-2 block text-sm font-semibold text-[#F4F7FC]">Public comment reply</span>
-            <textarea disabled rows={3} className="w-full rounded-xl border border-white/10 bg-white/[0.035] px-4 py-3 text-sm text-white/50 placeholder:text-white/30" placeholder="A public reply for this Reel" />
-          </label>
-          <label className="block md:col-span-2">
-            <span className="mb-2 block text-sm font-semibold text-[#F4F7FC]">Private reply</span>
-            <textarea disabled rows={3} className="w-full rounded-xl border border-white/10 bg-white/[0.035] px-4 py-3 text-sm text-white/50 placeholder:text-white/30" placeholder="A private reply for this Reel" />
-            <span className="mt-2 block text-xs text-[#B8C4D9]">Private reply availability and permissions have not been verified.</span>
-          </label>
-          <label className="flex items-center gap-3 rounded-xl border border-white/10 bg-white/[0.035] p-4 md:col-span-2">
-            <input disabled type="checkbox" className="size-4 accent-[#B8F36B]" />
-            <span>
-              <span className="block text-sm font-semibold text-[#F4F7FC]">Enable automation for this Reel</span>
-              <span className="mt-1 block text-xs text-[#B8C4D9]">Automation cannot be enabled until Reel-specific settings can be saved.</span>
-            </span>
-          </label>
-          <button disabled type="button" className="h-11 cursor-not-allowed rounded-xl border border-[#397BFF]/30 bg-[#397BFF]/35 px-5 text-sm font-bold text-white/55 md:col-span-2 md:justify-self-start">Save Reel configuration</button>
-        </form>
+        <ReelConfigForm reelId={reelInfo.id} initial={initial} />
+
+        {reelError || automationError ? (
+          <p className="mt-5 rounded-xl border border-[#397BFF]/30 bg-[#397BFF]/10 p-4 text-sm text-[#F4F7FC]">Could not load Reel configuration. The Reel may not exist or may not have been synced yet.</p>
+        ) : null}
 
         <p className="mt-5 rounded-xl border border-[#B8F36B]/15 bg-[#B8F36B]/[0.04] p-4 text-sm leading-6 text-[#B8C4D9]">
-          Reel data and settings storage are not connected. This screen does not save, upload, send replies, or activate automation.
+          Reel-specific settings are saved independently. Keyword matching, resource delivery, and comment replies apply only to this Reel.
         </p>
       </Card>
     </section>
