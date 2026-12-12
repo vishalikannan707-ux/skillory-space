@@ -89,15 +89,14 @@ await check(
   undefined,
   "/login",
 );
-
 await check(
   "checkout for an unknown product redirects to the store",
   "/store/nonexistent-smoke-product/checkout",
   {},
-  [200],
-  "NEXT_REDIRECT;replace;/store;307;",
+  [307],
+  undefined,
+  "/store",
 );
-
 await check(
   "unknown product renders the streamed 404 boundary",
   "/store/nonexistent-smoke-product",

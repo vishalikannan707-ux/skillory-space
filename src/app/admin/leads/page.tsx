@@ -22,20 +22,20 @@ export default async function AdminLeadsPage() {
 
   return (
     <section>
-      <p className="font-mono text-xs uppercase tracking-[0.22em] text-burgundy">Lead management</p>
-      <h1 className="editorial-heading mt-3 text-5xl text-oxblood">Leads and subscribers</h1>
+      <p className="font-mono text-xs uppercase tracking-[0.22em] text-[#B8F36B]">Lead management</p>
+      <h1 className="editorial-heading mt-3 text-[clamp(2.2rem,5vw,4rem)] font-semibold leading-[1.05] tracking-[-0.055em] text-[#F4F7FC]">Leads and subscribers</h1>
 
       <div className="mt-8 grid gap-6 lg:grid-cols-2">
         <Card className="p-6">
-          <h2 className="text-xl font-bold text-burgundy">Leads</h2>
+          <h2 className="text-xl font-bold text-[#B8F36B]">Leads</h2>
           <div className="mt-5 space-y-3">
             {(leads ?? []).length === 0 ? (
-              <p className="text-sm text-muted">No consented leads recorded.</p>
+              <p className="text-sm text-[#B8C4D9]">No consented leads recorded.</p>
             ) : (
               (leads ?? []).map((lead) => (
-                <div key={lead.id} className="border-t border-burgundy/10 pt-3 text-sm">
-                  <p className="font-bold text-ink">{lead.email}</p>
-                  <p className="mt-1 text-muted">{lead.source} · {lead.interested_category ?? "General"}</p>
+                <div key={lead.id} className="border-t border-white/10 pt-3 text-sm">
+                  <p className="font-bold text-[#F4F7FC]">{lead.email}</p>
+                  <p className="mt-1 text-[#B8C4D9]">{lead.source} · {lead.interested_category ?? "General"}</p>
                 </div>
               ))
             )}
@@ -43,15 +43,15 @@ export default async function AdminLeadsPage() {
         </Card>
 
         <Card className="p-6">
-          <h2 className="text-xl font-bold text-burgundy">Newsletter subscribers</h2>
+          <h2 className="text-xl font-bold text-[#B8F36B]">Newsletter subscribers</h2>
           <div className="mt-5 space-y-3">
             {(subscribers ?? []).length === 0 ? (
-              <p className="text-sm text-muted">No newsletter subscribers recorded.</p>
+              <p className="text-sm text-[#B8C4D9]">No newsletter subscribers recorded.</p>
             ) : (
               (subscribers ?? []).map((subscriber) => (
-                <div key={subscriber.id} className="border-t border-burgundy/10 pt-3 text-sm">
-                  <p className="font-bold text-ink">{subscriber.email}</p>
-                  <p className="mt-1 text-muted">
+                <div key={subscriber.id} className="border-t border-white/10 pt-3 text-sm">
+                  <p className="font-bold text-[#F4F7FC]">{subscriber.email}</p>
+                  <p className="mt-1 text-[#B8C4D9]">
                     {subscriber.unsubscribed_at ? "Unsubscribed" : "Subscribed"} · {subscriber.source}
                   </p>
                 </div>

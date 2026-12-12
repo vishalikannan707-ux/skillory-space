@@ -22,6 +22,14 @@ type InstagramCommentWebhookPayload = {
   entry?: InstagramCommentWebhookEntry[];
 };
 
+function matchKeyword(text: string, keyword: string | null): boolean {
+  if (!keyword || !keyword.trim()) return false;
+  const normalizedText = text.toLocaleLowerCase();
+  const k = keyword.trim().toLocaleLowerCase();
+  const escaped = k.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return new RegExp(`(^|[^\\p{L}\\p{N}_])${escaped}([^\\p{L}\\p{N}_]|$)`, "u").test(normalizedText);
+}
+
 export async function GET(request: NextRequest) {
   const verifyToken = process.env.INSTAGRAM_WEBHOOK_VERIFY_TOKEN;
   const mode = request.nextUrl.searchParams.get("hub.mode");
@@ -91,19 +99,53 @@ export async function POST(request: Request) {
         .maybeSingle();
       if (existing) continue;
 
+      // Look up per-Reel automation by media_id
+      let reelId: string | null = null;
+      let automationId: string | null = null;
+      let matchedKeyword: string | null = null;
+
+      if (value.media_id) {
+        const { data: reel } = await admin
+          .from("instagram_reels")
+          .select("id")
+          .eq("instagram_media_id", value.media_id)
+          .eq("social_account_id", account.id)
+          .maybeSingle();
+        reelId = reel?.id ?? null;
+        if (reelId) {
+          const { data: automation } = await admin
+            .from("instagram_reel_automations")
+            .select("id, keyword, enabled")
+            .eq("reel_id", reelId)
+            .maybeSingle();
+          if (automation?.enabled) {
+            automationId = automation.id;
+            matchedKeyword = automation.keyword ?? null;
+          }
+        }
+      }
+
+      // reel_id and automation_id are NOT NULL; skip if no configured Reel
+      if (!reelId || !automationId) continue;
+
+      const matched = matchKeyword(value.text ?? "", matchedKeyword);
+
       await admin
         .from("instagram_comment_events")
         .insert({
           social_account_id: account.id,
           provider: "instagram",
+          reel_id: reelId,
+          automation_id: automationId,
           instagram_comment_id: value.id,
           comment_text: value.text ?? "",
           commenter_id: value.from?.id ?? null,
           commenter_username: null,
           commented_at: value.timestamp ?? null,
-          approval_mode: "manual",
-          approval_status: "pending",
-          event_status: "pending",
+          approval_mode: matched ? "automatic" : "manual",
+          approval_status: matched ? "pending" : "not_required",
+          event_status: matched ? "pending" : "completed",
+          matched_keyword: matchedKeyword,
           public_reply_status: "pending",
           private_reply_status: "pending",
           resource_delivery_status: "pending",

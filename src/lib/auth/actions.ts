@@ -3,8 +3,9 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
-import { hasSupabaseConfig } from "@/lib/supabase/config";
+import { getSupabaseConfig, hasSupabaseConfig } from "@/lib/supabase/config";
 import { getAppUrl, getSafeNextPath } from "@/lib/auth/app-url";
+import { getUserRole } from "@/lib/auth/user-role";
 
 function getLoginErrorCode(code: string | undefined, status: number | undefined) {
   if (code === "email_not_confirmed") return "email_not_confirmed";
@@ -12,6 +13,34 @@ function getLoginErrorCode(code: string | undefined, status: number | undefined)
   if (code === "over_request_rate_limit") return "rate_limited";
   if (status !== undefined && status >= 500) return "auth_unavailable";
   return "invalid_credentials";
+}
+
+function getSafeSignInErrorMessage(
+  message: string,
+  sensitiveValues: Array<string | undefined>,
+) {
+  let safeMessage = message;
+  for (const value of sensitiveValues) {
+    if (value) safeMessage = safeMessage.split(value).join("[redacted]");
+  }
+
+  return (
+    safeMessage
+      .replace(/https?:\/\/[^\s"'<>]+/gi, "[redacted-url]")
+      .replace(/\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/gi, "[redacted-email]")
+      .replace(/\bBearer\s+[^\s,;]+/gi, "Bearer [redacted]")
+      .replace(/\beyJ[A-Za-z0-9_-]*\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\b/g, "[redacted-token]")
+      .replace(/\bsb_(?:publishable|secret)_[A-Za-z0-9_-]+\b/gi, "[redacted-key]")
+      .replace(
+        /\b(access[_ -]?token|refresh[_ -]?token|api[_ -]?key|password|cookie|authorization|secret|credentials?)\s*[:=]\s*["']?[^,\s"']+/gi,
+        "$1=[redacted]",
+      )
+      .replace(/\b[A-Za-z0-9_-]{40,}\b/g, "[redacted-value]")
+      .replace(/[\r\n\t]+/g, " ")
+      .replace(/\s{2,}/g, " ")
+      .trim()
+      .slice(0, 240) || "Supabase returned an empty sign-in error message"
+  );
 }
 
 export async function login(formData: FormData) {
@@ -24,16 +53,55 @@ export async function login(formData: FormData) {
   const password = String(formData.get("password") ?? "");
   const next = getSafeNextPath(String(formData.get("next") ?? ""));
 
-  const { error } = await supabase.auth.signInWithPassword({ email, password });
+  const { data, error } = await supabase.auth.signInWithPassword({ email, password });
   if (error) {
-    console.error("Supabase sign-in failed", {
-      code: error.code ?? "unknown",
-      status: error.status ?? null,
-    });
+    const config = getSupabaseConfig();
+    const safeCode =
+      error.code && /^[A-Za-z0-9_-]{1,80}$/.test(error.code)
+        ? error.code
+        : "unknown";
+    const safeMessage = getSafeSignInErrorMessage(error.message, [
+      email,
+      password,
+      config?.url,
+      config?.key,
+    ]);
+    console.error(
+      `Supabase sign-in failed ${JSON.stringify({
+        code: safeCode,
+        message: safeMessage,
+      })}`,
+    );
     redirect(`/login?error=${getLoginErrorCode(error.code, error.status)}`);
   }
 
+  if (!data.user) {
+    console.error("Supabase sign-in returned no authenticated user");
+    redirect("/login?error=invalid_credentials");
+  }
+
+  const { data: roleData, error: roleError } = await getUserRole(
+    supabase,
+    data.user.id,
+  );
+  if (
+    roleError ||
+    (roleData?.role !== "admin" && roleData?.role !== "customer")
+  ) {
+    console.error("Supabase user role lookup failed", {
+      code: roleError?.code ?? (roleData ? "invalid_role" : "role_missing"),
+    });
+    redirect("/login?error=role_lookup_failed");
+  }
+
   revalidatePath("/", "layout");
+  const nextPathname = new URL(next, "https://skillory.invalid").pathname;
+  const isAdminPath =
+    nextPathname === "/admin" || nextPathname.startsWith("/admin/");
+  if (roleData.role === "admin" && data.user.email_confirmed_at) {
+    redirect(nextPathname === "/dashboard" ? "/admin" : next);
+  }
+  if (isAdminPath) redirect("/dashboard");
   redirect(next);
 }
 

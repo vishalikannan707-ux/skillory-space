@@ -62,7 +62,7 @@ test('credential bundle encrypts and decrypts with AES-GCM and account-bound AAD
   }
 });
 
-test('authorization URL fixes Instagram Login host, callback, scope set, and state', () => {
+test('authorization URL uses the Instagram Login host, callback, scope set, and state', () => {
   const url = new URL(buildInstagramAuthorizationUrl(
     'placeholder-client-id',
     'https://skillory.example/api/social/instagram/callback',
@@ -70,6 +70,8 @@ test('authorization URL fixes Instagram Login host, callback, scope set, and sta
   ));
   assert.equal(url.origin, 'https://www.instagram.com');
   assert.equal(url.pathname, '/oauth/authorize');
+  assert.equal(url.searchParams.get('client_id'), 'placeholder-client-id');
+  assert.equal(url.searchParams.get('response_type'), 'code');
   assert.equal(url.searchParams.get('redirect_uri'), 'https://skillory.example/api/social/instagram/callback');
   assert.equal(url.searchParams.get('state'), 'random-state-value');
   assert.deepEqual(url.searchParams.get('scope')?.split(','), [...INSTAGRAM_LOGIN_SCOPES]);
@@ -89,8 +91,8 @@ test('OAuth code exchange uses mocked provider responses and validates the retur
   try {
     const requests = [];
     const responses = [
-      Response.json({ access_token: 'short-token', user_id: 123 }),
-      Response.json({ access_token: 'long-token', expires_in: 5_000 }),
+      Response.json({ data: [{ access_token: 'short-token', user_id: '123', permissions: 'instagram_business_basic' }] }),
+      Response.json({ access_token: 'long-token', token_type: 'bearer', expires_in: 5_000 }),
       Response.json({ user_id: '123', username: 'skillory' }),
     ];
     const result = await exchangeInstagramAuthorizationCode('one-time-code', async (input, init) => {
@@ -101,13 +103,18 @@ test('OAuth code exchange uses mocked provider responses and validates the retur
     assert.deepEqual(requests.map(({ url }) => new URL(url).host), [
       'api.instagram.com', 'graph.instagram.com', 'graph.instagram.com',
     ]);
+    assert.equal(new URL(requests[0].url).pathname, '/oauth/access_token');
+    assert.equal(requests[0].init.method, 'POST');
+    assert.equal(new URL(requests[1].url).pathname, '/access_token');
     assert.equal(new URL(requests[1].url).searchParams.get('grant_type'), 'ig_exchange_token');
     assert.equal(requests[1].init.redirect, 'error');
     assert.equal(requests[2].init.redirect, 'error');
-    assert.equal(new URL(requests[2].url).pathname, '/v22.0/me');
+    assert.equal(new URL(requests[2].url).pathname, '/me');
+    assert.equal(new URL(requests[2].url).searchParams.get('fields'), 'user_id,username');
     assert.equal(result.access_token, 'long-token');
     assert.equal(result.user_id, '123');
     assert.equal(result.username, 'skillory');
+    assert.equal(result.token_type, 'bearer');
 
     await assert.rejects(
       exchangeInstagramAuthorizationCode('one-time-code', async () => { throw new Error('offline'); }),
@@ -147,6 +154,88 @@ test('OAuth provider redirects are rejected without following secret-bearing req
       else process.env[name] = value;
     }
   }
+});
+
+async function withOAuthEnv(run) {
+  const names = ['META_APP_ID', 'META_APP_SECRET', 'META_GRAPH_API_VERSION', 'INSTAGRAM_OAUTH_REDIRECT_URI'];
+  const saved = Object.fromEntries(names.map((name) => [name, process.env[name]]));
+  process.env.META_APP_ID = 'placeholder-app-id';
+  process.env.META_APP_SECRET = 'placeholder-app-secret';
+  process.env.META_GRAPH_API_VERSION = 'v22.0';
+  process.env.INSTAGRAM_OAUTH_REDIRECT_URI = 'https://skillory.example/api/social/instagram/callback';
+  try {
+    return await run();
+  } finally {
+    for (const [name, value] of Object.entries(saved)) {
+      if (value === undefined) delete process.env[name];
+      else process.env[name] = value;
+    }
+  }
+}
+
+test('profile retrieval trims the username and reads user_id,username from graph.instagram.com', async () => {
+  await withOAuthEnv(async () => {
+    const responses = [
+      Response.json({ data: [{ access_token: 'short-token', user_id: '42' }] }),
+      Response.json({ access_token: 'long-token', expires_in: 4_000 }),
+      Response.json({ user_id: '42', username: '  the.skillory_space  ' }),
+    ];
+    let profileUrl;
+    const result = await exchangeInstagramAuthorizationCode('one-time-code', async (input) => {
+      const url = new URL(String(input));
+      if (url.pathname === '/me') profileUrl = url;
+      return responses.shift();
+    });
+    assert.equal(result.username, 'the.skillory_space');
+    assert.equal(result.user_id, '42');
+    assert.equal(profileUrl.host, 'graph.instagram.com');
+    assert.equal(profileUrl.searchParams.get('fields'), 'user_id,username');
+  });
+});
+
+test('token exchange surfaces provider errors as a safe authorization failure', async () => {
+  await withOAuthEnv(async () => {
+    await assert.rejects(
+      exchangeInstagramAuthorizationCode('one-time-code', async () => Response.json(
+        { error_type: 'OAuthException', code: 400, error_message: 'Matching code was not found or was already used' },
+        { status: 400 },
+      )),
+      { safeCode: 'instagram_authorization_failed' },
+    );
+
+    await assert.rejects(
+      exchangeInstagramAuthorizationCode('one-time-code', async () => Response.json({ data: [] })),
+      { safeCode: 'instagram_authorization_failed' },
+    );
+  });
+});
+
+test('account validation fails when the profile user ID disagrees with the token user ID', async () => {
+  await withOAuthEnv(async () => {
+    const responses = [
+      Response.json({ data: [{ access_token: 'short-token', user_id: '123' }] }),
+      Response.json({ access_token: 'long-token', expires_in: 4_000 }),
+      Response.json({ user_id: '999', username: 'skillory' }),
+    ];
+    await assert.rejects(
+      exchangeInstagramAuthorizationCode('one-time-code', async () => responses.shift()),
+      { safeCode: 'instagram_account_validation_failed' },
+    );
+  });
+});
+
+test('account validation fails when the profile username is missing', async () => {
+  await withOAuthEnv(async () => {
+    const responses = [
+      Response.json({ data: [{ access_token: 'short-token', user_id: '123' }] }),
+      Response.json({ access_token: 'long-token', expires_in: 4_000 }),
+      Response.json({ user_id: '123', username: '   ' }),
+    ];
+    await assert.rejects(
+      exchangeInstagramAuthorizationCode('one-time-code', async () => responses.shift()),
+      { safeCode: 'instagram_account_validation_failed' },
+    );
+  });
 });
 
 test('deauthorization request reader rejects oversized chunked bodies without Content-Length', async () => {
