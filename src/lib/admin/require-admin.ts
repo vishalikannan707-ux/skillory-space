@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { hasSupabaseConfig } from "@/lib/supabase/config";
+import { getUserRole } from "@/lib/auth/user-role";
 
 export async function requireAdmin() {
   if (!hasSupabaseConfig()) {
@@ -15,17 +16,13 @@ export async function requireAdmin() {
   if (!user) redirect("/login");
   if (!user.email_confirmed_at) redirect("/dashboard");
 
-  const { data: role, error } = await supabase
-    .from("user_roles")
-    .select("role")
-    .eq("user_id", user.id)
-    .maybeSingle();
+  const { data: role, error } = await getUserRole(supabase, user.id);
 
   if (error) {
     console.error("Supabase admin role lookup failed", {
       code: error.code ?? "unknown",
     });
-    redirect("/dashboard");
+    redirect("/login?error=role_lookup_failed");
   }
 
   if (role?.role !== "admin") redirect("/dashboard");

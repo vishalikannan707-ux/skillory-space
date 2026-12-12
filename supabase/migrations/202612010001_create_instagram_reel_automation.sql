@@ -81,8 +81,7 @@ BEGIN
   -- Strip valid percent-encoded octets; any remaining percent is malformed.
   v_without_escapes :=
     pg_catalog.regexp_replace(p_url, '%[0-9A-Fa-f]{2}', '', 'g');
-  IF pg_catalog.strpos(v_without_escapes, '%') > 0 THEN
-    RETURN false;
+  IF;
   END IF;
 
   v_match := pg_catalog.regexp_match(

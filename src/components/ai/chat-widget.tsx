@@ -52,12 +52,12 @@ export function ChatWidget() {
       {open && (
         <section
           aria-label="Skillory AI chat"
-          className="mb-3 flex h-[min(34rem,calc(100vh-7rem))] w-[min(24rem,calc(100vw-2.5rem))] flex-col overflow-hidden rounded-2xl border border-burgundy/15 bg-ivory shadow-[0_20px_70px_rgba(43,27,34,0.2)]"
+          className="mb-3 flex h-[min(34rem,calc(100vh-7rem))] w-[min(24rem,calc(100vw-2.5rem))] flex-col overflow-hidden rounded-2xl border border-white/15 bg-[#101B35] text-[#F4F7FC] shadow-[0_20px_70px_rgba(3,10,28,0.4)] backdrop-blur-2xl"
         >
-          <header className="flex items-center justify-between bg-oxblood px-5 py-4 text-ivory">
+          <header className="flex items-center justify-between border-b border-white/10 bg-[#172746] px-5 py-4 text-[#F4F7FC]">
             <div>
               <p className="font-bold">Skillory AI</p>
-              <p className="mt-1 text-xs text-cream/75">Learning and resource guide</p>
+              <p className="mt-1 text-xs text-white/65">Learning and resource guide</p>
             </div>
             <button
               type="button"
@@ -73,7 +73,7 @@ export function ChatWidget() {
             className="flex-1 space-y-3 overflow-y-auto p-4"
           >
             {messages.length === 0 && (
-              <p className="rounded-xl bg-cream p-3 text-sm leading-6 text-muted">
+              <p className="rounded-xl border border-white/10 bg-white/[0.055] p-3 text-sm leading-6 text-[#B8C4D9]">
                 Ask about published learning resources, products, or how the platform works.
               </p>
             )}
@@ -82,23 +82,23 @@ export function ChatWidget() {
                 key={`${message.role}-${index}`}
                 className={`max-w-[90%] whitespace-pre-wrap rounded-xl p-3 text-sm leading-6 ${
                   message.role === "user"
-                    ? "ml-auto bg-burgundy text-ivory"
-                    : "bg-cream text-ink"
+                    ? "ml-auto bg-[#397BFF] text-[#F4F7FC]"
+                    : "border border-white/10 bg-white/[0.055] text-[#F4F7FC]"
                 }`}
               >
                 {message.content}
               </p>
             ))}
             {loading && (
-              <p className="text-sm text-muted" role="status">Thinking…</p>
+              <p className="text-sm text-white/60" role="status">Thinking…</p>
             )}
             {error && (
-              <p className="rounded-lg border border-burgundy/20 p-3 text-xs text-burgundy" role="alert">
+              <p className="rounded-lg border border-[#B8F36B]/25 bg-[#B8F36B]/[0.07] p-3 text-xs text-[#B8F36B]" role="alert">
                 {error}
               </p>
             )}
           </div>
-          <form onSubmit={sendMessage} className="flex gap-2 border-t border-burgundy/10 p-3">
+          <form onSubmit={sendMessage} className="flex gap-2 border-t border-white/10 p-3">
             <label className="sr-only" htmlFor="skillory-ai-message">Your question</label>
             <input
               id="skillory-ai-message"
@@ -106,14 +106,14 @@ export function ChatWidget() {
               onChange={(event) => setInput(event.target.value)}
               maxLength={2000}
               placeholder="Ask a question…"
-              className="min-w-0 flex-1 rounded-xl border border-burgundy/15 bg-white px-3 text-sm"
+              className="min-w-0 flex-1 rounded-xl border border-white/15 bg-[#0B1429]/70 px-3 text-sm text-[#F4F7FC] placeholder:text-white/40 focus:border-[#397BFF] focus:outline-none focus:ring-4 focus:ring-[#397BFF]/15"
               disabled={loading}
             />
             <button
               type="submit"
               aria-label="Send message"
               disabled={!input.trim() || loading}
-              className="grid size-11 shrink-0 place-items-center rounded-xl bg-burgundy text-ivory disabled:opacity-50"
+              className="grid size-11 shrink-0 place-items-center rounded-xl bg-[#397BFF] text-[#F4F7FC] transition hover:bg-[#5790FF] disabled:opacity-50"
             >
               <Send size={17} />
             </button>
@@ -125,7 +125,7 @@ export function ChatWidget() {
         onClick={() => setOpen((value) => !value)}
         aria-expanded={open}
         aria-label={open ? "Close Skillory AI" : "Open Skillory AI"}
-        className="ml-auto grid size-14 place-items-center rounded-full bg-burgundy text-ivory shadow-lg hover:bg-oxblood"
+        className="ml-auto grid size-14 place-items-center rounded-full border border-white/20 bg-[#397BFF] text-[#F4F7FC] shadow-[0_10px_28px_rgba(57,123,255,0.3)] transition hover:bg-[#5790FF] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#B8F36B]"
       >
         {open ? <X size={22} /> : <MessageCircle size={22} />}
       </button>

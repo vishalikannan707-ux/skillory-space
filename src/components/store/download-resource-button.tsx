@@ -40,11 +40,11 @@ export function DownloadResourceButton({ fileId, fileName }: Props) {
         type="button"
         onClick={download}
         disabled={loading}
-        className="rounded-full border border-burgundy px-4 py-2 text-sm font-bold text-burgundy disabled:opacity-60"
+        className="min-h-11 rounded-xl border border-[#397BFF] bg-[#397BFF] px-4 py-2 text-sm font-bold text-[#F4F7FC] shadow-[0_8px_22px_rgba(57,123,255,0.2)] transition hover:-translate-y-0.5 hover:bg-[#5790FF] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#B8F36B] disabled:pointer-events-none disabled:opacity-60"
       >
         {loading ? "Preparing download..." : `Download ${fileName}`}
       </button>
-      {error && <p role="alert" className="mt-2 text-sm text-burgundy">{error}</p>}
+      {error && <p role="alert" className="mt-2 text-sm leading-6 text-[#B8F36B]">{error}</p>}
     </div>
   );
 }

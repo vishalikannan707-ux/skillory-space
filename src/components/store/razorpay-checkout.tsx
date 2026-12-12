@@ -101,11 +101,11 @@ export function RazorpayCheckout({ productId, productTitle }: Props) {
         type="button"
         onClick={startCheckout}
         disabled={loading}
-        className="h-12 w-full rounded-full bg-burgundy px-5 text-sm font-bold text-ivory disabled:opacity-60"
+        className="h-12 w-full rounded-xl border border-[#397BFF] bg-[#397BFF] px-5 text-sm font-bold text-[#F4F7FC] shadow-[0_10px_28px_rgba(57,123,255,0.24)] transition hover:-translate-y-0.5 hover:bg-[#5790FF] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#B8F36B] disabled:pointer-events-none disabled:opacity-60"
       >
         {loading ? "Opening checkout..." : "Pay securely"}
       </button>
-      {error && <p className="mt-3 text-sm text-burgundy">{error}</p>}
+      {error && <p role="alert" className="mt-3 rounded-xl border border-[#397BFF]/35 bg-[#397BFF]/[0.08] p-4 text-sm leading-6 text-[#F4F7FC]">{error}</p>}
     </div>
   );
 }

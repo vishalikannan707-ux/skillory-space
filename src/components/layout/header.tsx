@@ -1,82 +1,94 @@
-"use client";
-
-import { Menu, X } from "lucide-react";
-import { useState } from "react";
-import Link from "next/link";
 import { Logo } from "@/components/brand/logo";
-import { Button } from "@/components/ui/button";
+import { getUserRole } from "@/lib/auth/user-role";
+import { createClient } from "@/lib/supabase/server";
+import { hasSupabaseConfig } from "@/lib/supabase/config";
+import {
+  HeaderNavigation,
+  type HeaderNavigationUser,
+} from "@/components/layout/header-navigation";
 
-const links = [
-  { label: "Home", href: "/" },
-  { label: "Explore", href: "/explore" },
-  { label: "Store", href: "/store" },
-  { label: "Free Resources", href: "/resources" },
-  { label: "About", href: "/about" },
-];
+export async function Header() {
+  if (!hasSupabaseConfig()) return <HeaderNavigation />;
 
-export function Header() {
-  const [open, setOpen] = useState(false);
+  const supabase = await createClient();
+  const {
+    data: { user },
+    error: userError,
+  } = await supabase.auth.getUser();
 
+  if (userError) {
+    if (userError.name === "AuthSessionMissingError") {
+      return <HeaderNavigation />;
+    }
+    console.error("Could not load authenticated user for navigation", {
+      code: userError.code ?? "unknown",
+    });
+    return <HeaderNavigation accountUnavailable />;
+  }
+  if (!user) return <HeaderNavigation />;
+
+  const [roleResult, profileResult] = await Promise.all([
+    getUserRole(supabase, user.id),
+    supabase
+      .from("profiles")
+      .select("full_name,avatar_url")
+      .eq("id", user.id)
+      .maybeSingle(),
+  ]);
+
+  if (
+    roleResult.error ||
+    (roleResult.data?.role !== "admin" &&
+      roleResult.data?.role !== "customer")
+  ) {
+    console.error("Could not verify navigation account role", {
+      code:
+        roleResult.error?.code ??
+        (roleResult.data ? "invalid_role" : "role_missing"),
+    });
+  }
+  if (profileResult.error) {
+    console.error("Could not load navigation profile", {
+      code: profileResult.error.code ?? "unknown",
+    });
+  }
+
+  const metadataName = user.user_metadata?.full_name;
+  const name =
+    profileResult.data?.full_name?.trim() ||
+    (typeof metadataName === "string" ? metadataName.trim() : "") ||
+    user.email ||
+    "Account";
+  const role =
+    !roleResult.error && roleResult.data?.role === "customer"
+      ? "customer"
+      : !roleResult.error &&
+          roleResult.data?.role === "admin" &&
+          user.email_confirmed_at
+        ? "admin"
+        : null;
+
+  const navigationUser: HeaderNavigationUser = {
+    name,
+    avatarUrl: profileResult.data?.avatar_url ?? null,
+    role,
+  };
+
+  return <HeaderNavigation user={navigationUser} />;
+}
+
+export function HeaderFallback() {
   return (
-    <header className="sticky top-0 z-50 border-b border-burgundy/10 bg-cream/95 backdrop-blur">
+    <header className="sticky top-0 z-50 border-b border-white/10 bg-[#101B35]/95 text-[#F4F7FC] backdrop-blur-2xl">
       <nav
         aria-label="Main navigation"
         className="mx-auto flex h-20 max-w-7xl items-center justify-between px-5 sm:px-8 lg:px-12"
       >
         <Logo />
-        <div className="hidden items-center gap-7 lg:flex">
-          {links.map((link) => (
-            <Link
-              key={link.href}
-              href={link.href}
-              className="text-sm font-semibold text-ink hover:text-burgundy"
-            >
-              {link.label}
-            </Link>
-          ))}
-        </div>
-        <div className="hidden items-center gap-3 lg:flex">
-          <Link href="/login" className="text-sm font-semibold text-burgundy">
-            Login
-          </Link>
-          <Button asChild>
-            <Link href="/register">Get Started</Link>
-          </Button>
-        </div>
-        <button
-          type="button"
-          aria-label={open ? "Close navigation menu" : "Open navigation menu"}
-          aria-expanded={open}
-          onClick={() => setOpen((value) => !value)}
-          className="grid size-11 place-items-center rounded-full border border-burgundy/20 text-burgundy lg:hidden"
-        >
-          {open ? <X size={20} /> : <Menu size={20} />}
-        </button>
+        <span role="status" className="text-sm text-white/60">
+          Checking account…
+        </span>
       </nav>
-      {open && (
-        <div className="border-t border-burgundy/10 bg-ivory px-5 py-5 lg:hidden">
-          <div className="mx-auto flex max-w-7xl flex-col gap-1">
-            {links.map((link) => (
-              <a
-                key={link.href}
-                href={link.href}
-                onClick={() => setOpen(false)}
-                className="rounded-lg px-3 py-3 text-sm font-semibold text-ink hover:bg-cream"
-              >
-                {link.label}
-              </a>
-            ))}
-            <div className="mt-3 flex gap-3">
-              <Button variant="secondary" asChild>
-                <Link href="/login">Login</Link>
-              </Button>
-              <Button asChild>
-                <Link href="/register">Get Started</Link>
-              </Button>
-            </div>
-          </div>
-        </div>
-      )}
     </header>
   );
 }
