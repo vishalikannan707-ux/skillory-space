@@ -10,23 +10,18 @@ export function Logo({ className = "", compact = false }: LogoProps) {
     <Link
       href="/"
       aria-label="Skillory Space home"
-      className={`inline-flex items-center gap-3 text-burgundy ${className}`}
+      className={`group inline-flex shrink-0 items-baseline gap-2 text-[#F4F7FC] ${className}`}
     >
-      <span
-        aria-hidden="true"
-        className="grid size-10 place-items-center rounded-full border border-burgundy/30 bg-ivory font-serif text-2xl"
-      >
-        S
+      <span className="text-[1.3rem] font-bold leading-none tracking-[-0.055em] sm:text-[1.55rem]">
+        Skillory
       </span>
       {!compact && (
-        <span>
-          <span className="block text-sm font-bold tracking-[0.08em]">
-            SKILLORY
-          </span>
-          <span className="block text-[0.65rem] font-semibold tracking-[0.28em] text-muted">
-            SPACE
-          </span>
+        <span className="editorial-script text-[1.55rem] leading-none text-[#B8F36B] transition-transform duration-300 group-hover:-rotate-3 sm:text-[1.9rem]">
+          Space
         </span>
+      )}
+      {compact && (
+        <span aria-hidden="true" className="h-2 w-2 rounded-full bg-[#B8F36B]" />
       )}
     </Link>
   );
