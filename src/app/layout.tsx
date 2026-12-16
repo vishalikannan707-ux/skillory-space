@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
 import { Instrument_Serif, JetBrains_Mono, Manrope } from "next/font/google";
 import { Footer } from "@/components/layout/footer";
-import { Header } from "@/components/layout/header";
+import { Header, HeaderFallback } from "@/components/layout/header";
 import { ChatWidget } from "@/components/ai/chat-widget";
+import { Suspense } from "react";
 import "./globals.css";
 
 const manrope = Manrope({
@@ -35,7 +36,9 @@ export default function RootLayout({
       className={`${manrope.variable} ${instrumentSerif.variable} ${jetBrainsMono.variable} h-full antialiased`}
     >
       <body className="min-h-full">
-        <Header />
+        <Suspense fallback={<HeaderFallback />}>
+          <Header />
+        </Suspense>
         {children}
         <Footer />
         <ChatWidget />

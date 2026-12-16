@@ -1,33 +1,61 @@
 @import "tailwindcss";
 
 :root {
-  --burgundy: #641b3a;
-  --oxblood: #5a1835;
-  --cream: #f5ebdd;
-  --ivory: #fff9f0;
-  --rose-beige: #d9c1bd;
-  --ink: #2b1b22;
-  --muted: #74666c;
-  --border: #d8c7bd;
-  --background: var(--cream);
-  --foreground: var(--ink);
+  --midnight-navy: #101b35;
+  --electric-blue: #397bff;
+  --lime-green: #b8f36b;
+  --soft-white: #f4f7fc;
+  --glass-surface: rgba(244, 247, 252, 0.07);
+  --glass-border: rgba(214, 226, 250, 0.2);
+  --muted-light: #b8c4d9;
+  --muted-dark: #52627d;
+  --line-light: rgba(214, 226, 250, 0.16);
+  --background: var(--midnight-navy);
+  --foreground: var(--soft-white);
+
+  /* Keep existing route utility classes working while later screens are redesigned. */
+  --burgundy: var(--electric-blue);
+  --oxblood: var(--midnight-navy);
+  --cream: var(--soft-white);
+  --ivory: var(--soft-white);
+  --rose-beige: var(--electric-blue);
+  --ink: var(--midnight-navy);
+  --muted: var(--muted-dark);
+  --border: #d6e2fa;
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
+  --color-navy: var(--midnight-navy);
+  --color-electric: var(--electric-blue);
+  --color-lime: var(--lime-green);
+  --color-soft-white: var(--soft-white);
+  --color-glass: var(--glass-surface);
+  --color-line-light: var(--line-light);
+  --color-muted-light: var(--muted-light);
+  --color-muted-dark: var(--muted-dark);
+
+  /* Transitional aliases keep routes outside Phase 1 visually on-brand. */
   --color-burgundy: var(--burgundy);
   --color-oxblood: var(--oxblood);
   --color-cream: var(--cream);
   --color-ivory: var(--ivory);
   --color-rose-beige: var(--rose-beige);
   --color-muted: var(--muted);
+
   --font-sans: var(--font-manrope);
   --font-serif: var(--font-instrument-serif);
   --font-mono: var(--font-jetbrains-mono);
 }
 
+html {
+  background: var(--background);
+  scroll-behavior: smooth;
+}
+
 body {
+  min-height: 100%;
   background: var(--background);
   color: var(--foreground);
   font-family: var(--font-manrope), sans-serif;
@@ -47,11 +75,32 @@ select {
 }
 
 :focus-visible {
-  outline: 3px solid rgba(100, 27, 58, 0.28);
+  outline: 3px solid var(--lime-green);
   outline-offset: 3px;
 }
 
 .editorial-heading {
-  font-family: var(--font-instrument-serif), serif;
+  font-family: var(--font-manrope), sans-serif;
   text-wrap: balance;
+}
+
+.editorial-script {
+  font-family: var(--font-instrument-serif), Georgia, serif;
+  font-style: italic;
+  font-weight: 400;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }
